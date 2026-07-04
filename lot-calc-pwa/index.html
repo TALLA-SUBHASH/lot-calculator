@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0c0e12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LotCalc">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Lot Size Calculator — XAUUSD / GBPUSD / EURUSD</title>
+<style>
+  :root{
+    --bg: #0c0e12;
+    --panel: #14171d;
+    --line: #232732;
+    --gold: #c9a24b;
+    --gold-bright: #e6c877;
+    --text: #e8e6df;
+    --dim: #8a8f9c;
+    --danger: #d9614f;
+    --mono: 'IBM Plex Mono', 'Courier New', monospace;
+    --sans: 'IBM Plex Sans', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; padding: 32px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    display:flex; justify-content:center;
+  }
+  .card {
+    width:100%; max-width: 520px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 28px 28px 24px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 0 0 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .row { margin-bottom: 16px; }
+  label {
+    display:block;
+    font-size: 12px;
+    color: var(--dim);
+    margin-bottom: 6px;
+    letter-spacing: 0.02em;
+  }
+  .pairs {
+    display:flex; gap:8px; margin-bottom: 20px;
+  }
+  .pair-btn {
+    flex:1;
+    background: #191c22;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    padding: 10px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    border-radius: 4px;
+    cursor:pointer;
+    transition: all .15s ease;
+  }
+  .pair-btn.active {
+    border-color: var(--gold);
+    color: var(--gold-bright);
+    background: #1d1a10;
+  }
+  input[type=number] {
+    width:100%;
+    background: #0f1116;
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 14px;
+    outline:none;
+  }
+  input[type=number]:focus { border-color: var(--gold); }
+  .hint { font-size: 11px; color: var(--dim); margin-top: 5px; line-height:1.5; }
+  .gold-note {
+    display:none;
+    background:#1a160c;
+    border:1px solid #3a2e14;
+    padding:10px 12px;
+    border-radius:4px;
+    font-size:11.5px;
+    color:#cbb37a;
+    margin-bottom:16px;
+    line-height:1.5;
+  }
+  .divider { height:1px; background:var(--line); margin: 22px 0; }
+  .result {
+    background:#0f1116;
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:18px;
+  }
+  .result-row {
+    display:flex; justify-content:space-between; align-items:baseline;
+    padding:8px 0;
+  }
+  .result-row + .result-row { border-top:1px solid var(--line); }
+  .result-label { font-size:12px; color:var(--dim); }
+  .result-value { font-family: var(--mono); font-size:15px; }
+  .lot-final {
+    text-align:center; padding: 14px 0 4px;
+  }
+  .lot-final .num {
+    font-family: var(--mono);
+    font-size: 34px;
+    color: var(--gold-bright);
+    font-weight:600;
+    letter-spacing: -0.02em;
+  }
+  .lot-final .cap { font-size:11px; color:var(--dim); letter-spacing:0.12em; text-transform:uppercase; margin-top:2px;}
+  .warn { color: var(--danger); font-size:11.5px; margin-top:10px; display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="eyebrow">Position Sizing</div>
+  <h1>Lot Size Calculator</h1>
+
+  <div class="pairs">
+    <button class="pair-btn active" data-pair="EURUSD">EURUSD</button>
+    <button class="pair-btn" data-pair="GBPUSD">GBPUSD</button>
+    <button class="pair-btn" data-pair="XAUUSD">XAUUSD</button>
+  </div>
+
+  <div class="row">
+    <label for="capital">Account Capital ($)</label>
+    <input type="number" id="capital" value="10000" step="100">
+  </div>
+
+  <div class="row">
+    <label for="risk">Risk per Trade (%)</label>
+    <input type="number" id="risk" value="1" step="0.1">
+  </div>
+
+  <div class="row">
+    <label for="sl">Stop Loss (pips)</label>
+    <input type="number" id="sl" value="20" step="0.5">
+    <div class="hint" id="slHint"></div>
+  </div>
+
+  <div class="gold-note" id="goldNote">
+    Gold pip convention varies by broker. Default below assumes 1 pip = $0.10 move
+    (common ICT/SMC convention, ~$10/lot). Check a live FundingPips MT5 ticket to confirm
+    yours matches — if not, edit the pip value directly.
+    <div class="row" style="margin-top:10px;">
+      <label for="goldPipValue">Pip Value per 1.00 Lot ($)</label>
+      <input type="number" id="goldPipValue" value="10" step="0.5">
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="result">
+    <div class="result-row">
+      <span class="result-label">Risk Amount</span>
+      <span class="result-value" id="riskAmount">$0.00</span>
+    </div>
+    <div class="result-row">
+      <span class="result-label">Pip Value / 1.00 Lot</span>
+      <span class="result-value" id="pipValue">$0.00</span>
+    </div>
+    <div class="lot-final">
+      <div class="num" id="lotSize">0.00</div>
+      <div class="cap">Lot Size</div>
+    </div>
+    <div class="warn" id="warnMsg"></div>
+  </div>
+</div>
+
+<script>
+  const pairBtns = document.querySelectorAll('.pair-btn');
+  const capitalEl = document.getElementById('capital');
+  const riskEl = document.getElementById('risk');
+  const slEl = document.getElementById('sl');
+  const goldNote = document.getElementById('goldNote');
+  const goldPipValueEl = document.getElementById('goldPipValue');
+  const slHint = document.getElementById('slHint');
+  const warnMsg = document.getElementById('warnMsg');
+
+  let currentPair = 'EURUSD';
+
+  const pairConfig = {
+    EURUSD: { pipValue: 10, hint: 'Fixed $10 per pip, per 1.00 standard lot (USD is the quote currency).' },
+    GBPUSD: { pipValue: 10, hint: 'Fixed $10 per pip, per 1.00 standard lot (USD is the quote currency).' },
+    XAUUSD: { pipValue: 10, hint: 'Pip value depends on your broker\u2019s point convention \u2014 see note below.' }
+  };
+
+  pairBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      pairBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentPair = btn.dataset.pair;
+      goldNote.style.display = currentPair === 'XAUUSD' ? 'block' : 'none';
+      slHint.textContent = pairConfig[currentPair].hint;
+      calculate();
+    });
+  });
+
+  function calculate() {
+    const capital = parseFloat(capitalEl.value) || 0;
+    const riskPct = parseFloat(riskEl.value) || 0;
+    const sl = parseFloat(slEl.value) || 0;
+
+    let pipValue = pairConfig[currentPair].pipValue;
+    if (currentPair === 'XAUUSD') {
+      pipValue = parseFloat(goldPipValueEl.value) || 0;
+    }
+
+    const riskAmount = capital * (riskPct / 100);
+    let lotSize = 0;
+    if (sl > 0 && pipValue > 0) {
+      lotSize = riskAmount / (sl * pipValue);
+    }
+
+    document.getElementById('riskAmount').textContent = '$' + riskAmount.toFixed(2);
+    document.getElementById('pipValue').textContent = '$' + pipValue.toFixed(2);
+    document.getElementById('lotSize').textContent = lotSize.toFixed(2);
+
+    if (lotSize > 0 && lotSize < 0.01) {
+      warnMsg.style.display = 'block';
+      warnMsg.textContent = 'Calculated lot size is below broker minimum (0.01) \u2014 reduce SL or increase risk.';
+    } else {
+      warnMsg.style.display = 'none';
+    }
+  }
+
+  [capitalEl, riskEl, slEl, goldPipValueEl].forEach(el => {
+    el.addEventListener('input', calculate);
+  });
+
+  slHint.textContent = pairConfig[currentPair].hint;
+  calculate();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
